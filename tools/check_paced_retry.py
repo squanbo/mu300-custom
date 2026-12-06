@@ -4,12 +4,13 @@ Only the clock/delay helper is stubbed; packet/checksum/ownership code is real.
 Requires the pinned upstream checkout and its host C compiler test harness.
 """
 from pathlib import Path
-import argparse,importlib.util,subprocess,sys,tempfile,unittest
+import argparse,importlib.util,subprocess,sys,tempfile,unittest,shutil
 from rootfs import PROJECT,apply_exact
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,required=True);a=p.parse_args()
  source=a.source.resolve()
+ if not shutil.which('cc'):raise SystemExit('Host C compiler required; refusing a skipped packet-retry validation')
  subprocess.run([sys.executable,str(PROJECT/'tools/check_upstream.py'),'--source',str(source)],check=True)
  patch=(PROJECT/'patches/kernel/0001-sipa-eth-sa-tx-pacing.patch').read_text()
  eth=apply_exact((source/'upstream/modules/sprd_modem/sipa_v3/sipa_eth.c').read_bytes(),patch.split('diff --git ')[1]).decode()
