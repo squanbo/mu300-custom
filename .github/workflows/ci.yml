@@ -34,7 +34,9 @@ jobs:
       - name: Upstream SIPA packet and DMA regressions
         env:
           TMPDIR: ${{ github.workspace }}/.gpt/tests
-        run: python -m unittest discover -s .gpt/validation-upstream/tests -p 'test_sipa*.py' -v
+        run: |
+          python -m unittest discover -s .gpt/validation-upstream/tests -p 'test_sipa*.py' -v
+          python .gpt/validation-upstream/tests/test_sipa_flow_order.py
       - run: node tests/sa-ui.cjs
       - run: bash tests/mobile-power.sh
       - run: python tools/bundle.py

@@ -1,6 +1,6 @@
 """Local/CI checks and a deliberately narrow public-source privacy guard."""
 from pathlib import Path
-import ast,json,re,subprocess,sys,shutil
+import ast,json,re,subprocess,sys,shutil,hashlib
 R=Path(__file__).resolve().parents[1]
 errors=[];count=0
 for p in R.rglob('*'):
@@ -26,5 +26,7 @@ for p in R.rglob('*'):
   if shell:subprocess.run([shell,'-n',str(p)],check=True)
 for n in ('patches/rootfs/manifest.json','project.json','reference/target.json','symlinks.json'):
  assert (R/n).is_file(),n
+target=json.loads((R/'reference/target.json').read_text())
+assert hashlib.sha256((R/'reference/kernel-6.18.54.config').read_bytes()).hexdigest()==target['config_sha256'],'Reference build config hash mismatch'
 if errors:raise SystemExit('\n'.join(errors))
 print(f'PASS: {count} public source files, Python/JSON/JS/shell syntax and privacy patterns')
