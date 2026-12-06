@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-VERSION = '0.2.0'
+VERSION = '0.3.0-rc1'
 CONF = Path('/etc/mu300/power-idle.json')
 RUN = Path('/run/mu300-power')
 DEFAULT = dict(enabled=False, battery_minutes=10, saver_minutes=5, saver_below=20,
@@ -405,7 +405,19 @@ def main(args):
     if cmd == 'status': return status()
     if cmd == 'version': return dict(ok=True, version=VERSION)
     if cmd == 'buttons-get':
-        return dict(ok=True, config=validate_buttons(load(BUTTON_CONF, BUTTON_DEFAULT)))
+        saved = BUTTON_CONF
+        if not saved.exists():
+            archives = sorted(saved.parent.glob('button-actions.saved.*.json'),
+                              key=lambda p:p.stat().st_mtime, reverse=True)
+            if archives: saved = archives[0]
+        return dict(ok=True, mode='custom' if BUTTON_CONF.exists() else 'upstream',
+                    config=validate_buttons(load(saved, BUTTON_DEFAULT)))
+    if cmd == 'buttons-use-upstream':
+        with lock('buttons-config.lock'):
+            if BUTTON_CONF.exists():
+                archive = BUTTON_CONF.with_name('button-actions.saved.'+str(int(time.time()))+'.'+os.urandom(4).hex()+'.json')
+                os.replace(BUTTON_CONF, archive)
+        return dict(ok=True, mode='upstream')
     if cmd == 'buttons-configure':
         value = json.loads(sys.stdin.read(8193))
         if isinstance(value, dict): value.pop('ubus_rpc_session', None)

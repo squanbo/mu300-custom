@@ -1,0 +1,15 @@
+--- a/www/luci-static/resources/mu300/buttons.js
++++ b/www/luci-static/resources/mu300/buttons.js
+@@ -82,6 +82,12 @@
+  function paint(reply){
+   if(!reply||!reply.ok)throw replyError(reply);
+   card.hidden=!reply.supported;if(!reply.supported)return;
++  if(reply.custom_owner){
++   card.replaceChildren(node('h3','实体按键'));
++   var message=node('p',null,'mud-note');message.textContent='当前使用扩展按键规则，保留已有单击、长按与双击间隔设置。';
++   var link=node('a');link.textContent='打开扩展按键设置';link.href=L.url('admin','system','mu300-buttons');
++   card.append(message,link);return;
++  }
+   fixed.textContent=t('功能键 · 短按')+'：'+t(defaultAction(reply.model,'short'))+(reply.power?' · '+t('电源键 · 短按')+'：'+t(defaultAction(reply.model,'power_short')):'');
+   rows.forEach(function(r){r.row.hidden=r.key.indexOf('power_')===0&&!reply.power;});powerNote.hidden=!reply.power;powerFields.hidden=!reply.power;
+   rows.forEach(function(r,index){

@@ -79,6 +79,20 @@ class NoticeTests(base.PowerTests):
             self.assertEqual(m.main(['buttons-get'])['config'],cfg)
             self.assertNotIn('ubus_rpc_session',(self.run/'buttons.json').read_text())
         self.assertFalse(self.commands)
+    def test_native_mode_preserves_custom_choices_and_executes_nothing(self):
+        cfg=dict(m.BUTTON_DEFAULT,power_short='none',wifi_double='none')
+        with patch.object(m,'BUTTON_CONF',self.run/'button-actions.json'):
+            m.atomic(m.BUTTON_CONF,cfg)
+            self.assertEqual(m.main(['buttons-get'])['mode'],'custom')
+            self.assertEqual(m.main(['buttons-use-upstream'])['mode'],'upstream')
+            self.assertFalse(m.BUTTON_CONF.exists())
+            self.assertEqual(m.main(['buttons-get'])['config'],cfg)
+            self.assertEqual(len(list(self.run.glob('button-actions.saved.*.json'))),1)
+        self.assertFalse(self.commands)
+    def test_new_button_install_uses_upstream(self):
+        with patch.object(m,'BUTTON_CONF',self.run/'button-actions.json'):
+            self.assertEqual(m.main(['buttons-get'])['mode'],'upstream')
+        self.assertFalse(self.commands)
     def real_send(self,proc):
         with patch.object(m.Path,'is_file',return_value=True),patch.object(m.subprocess,'Popen',return_value=proc):
             # setUp normally mocks the sender itself; call its original definition.

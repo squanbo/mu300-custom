@@ -35,7 +35,29 @@ def apply_exact(data, patch):
  if not hunks:raise ValueError('No patch hunks')
  out.extend(original[cursor:]);return ''.join(out).encode()
 
-def changes(source_files, module=None, without_module=False):
+def module_files(directory, receipt, profile='sa-pacing', experimental=False):
+ """Use a complete CI-built pair; never mix a new eth module with an old core."""
+ directory=Path(directory);target=json.loads((PROJECT/'reference/target.json').read_text())
+ r=json.loads(Path(receipt).read_text(encoding='utf-8'))
+ for k in ('source_commit','kernel_release','config_sha256'):
+  if r.get(k)!=target.get(k):raise ValueError('Module receipt mismatch: '+k)
+ if r.get('kernel_source_commit')!=target['reference_kernel_source_commit']:raise ValueError('Kernel/BTF reference mismatch')
+ if profile not in ('upstream','sa-pacing'):raise ValueError('Unknown SIPA test profile')
+ expected=r.get('profiles',{}).get(profile,{})
+ if set(expected)!=set(target['required_modules']):raise ValueError('Incomplete SIPA module pair')
+ validated=target.get('validated_modules',{}).get(profile)
+ if validated!=expected and not experimental:raise ValueError('Device validation pending; explicit experimental build required')
+ plan={}
+ for name,h in expected.items():
+  data=(directory/name).read_bytes()
+  if sha(data)!=h:raise ValueError('Module checksum mismatch: '+name)
+  if data[:6]!=b'\x7fELF\x02\x01' or data[18:20]!=b'\xb7\x00':raise ValueError('Expected ARM64 ELF module: '+name)
+  magic=re.findall(rb'(?:^|\x00)vermagic=([^\x00]*)',data)
+  if not magic or any(v.decode()!=target['expected_vermagic'] for v in magic):raise ValueError('Module vermagic mismatch: '+name)
+  plan['lib/modules/'+target['kernel_release']+'/'+name]=(data,0o644)
+ return plan
+
+def changes(source_files, module=None, without_module=False,receipt=None,profile='sa-pacing',experimental=False):
  """Return path -> (bytes, mode), after checking every source before any write."""
  plan={}
  for item in json.loads((PROJECT/'patches/rootfs/manifest.json').read_text()):
@@ -51,10 +73,8 @@ def changes(source_files, module=None, without_module=False):
   if p.is_file():
    n=safe_name(p.relative_to(PROJECT/'overlay').as_posix());plan[n]=(p.read_bytes(),mode(n))
  if not without_module:
-  if module is None:raise ValueError('Matching validated module required')
-  data=Path(module).read_bytes();target=json.loads((PROJECT/'reference/target.json').read_text())
-  if sha(data)!=target['validated_module_sha256']:raise ValueError('Module differs from validated target; review target.json and ABI first')
-  plan['lib/modules/'+target['kernel_release']+'/sipa_eth.ko']=(data,0o644)
+  if module is None or receipt is None:raise ValueError('Matching paired modules and build receipt required')
+  plan.update(module_files(module,receipt,profile,experimental))
  return plan
 
 def staged_root(root):
@@ -63,11 +83,11 @@ def staged_root(root):
  if root.is_symlink():raise ValueError('Symlink rootfs refused')
  return root
 
-def prepare(root,module=None,without_module=False,check=False):
+def prepare(root,module=None,without_module=False,check=False,receipt=None,profile='sa-pacing',experimental=False):
  root=staged_root(root)
  items=json.loads((PROJECT/'patches/rootfs/manifest.json').read_text())
  source={i['path']:(root/i['path']).read_bytes() for i in items}
- plan=changes(source,module,without_module)
+ plan=changes(source,module,without_module,receipt,profile,experimental)
  links=json.loads((PROJECT/'symlinks.json').read_text())
  if check:return plan
  # Resolve each target before writing, to reject paths escaping via a symlink.
@@ -89,6 +109,7 @@ def prepare(root,module=None,without_module=False,check=False):
 if __name__=='__main__':
  import argparse
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True)
- p.add_argument('--module',type=Path);p.add_argument('--without-module',action='store_true',help='Only for source/fixture tests; not a deployable SA build')
+ p.add_argument('--module-dir',type=Path);p.add_argument('--receipt',type=Path);p.add_argument('--profile',choices=['upstream','sa-pacing'],default='sa-pacing');p.add_argument('--experimental',action='store_true')
+ p.add_argument('--without-module',action='store_true',help='Only for source/fixture tests; not a deployable SA build')
  p.add_argument('--check',action='store_true');a=p.parse_args()
- plan=prepare(a.root,a.module,a.without_module,a.check);print('Verified files:',len(plan))
+ plan=prepare(a.root,a.module_dir,a.without_module,a.check,a.receipt,a.profile,a.experimental);print('Verified files:',len(plan))
