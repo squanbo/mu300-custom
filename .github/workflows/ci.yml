@@ -29,6 +29,8 @@ jobs:
       - run: python tools/check.py
       - run: python tools/check_upstream.py --source .gpt/validation-upstream --emit
       - run: python -m unittest discover -s tests -v
+      - name: Isolated OTA transaction and rollback (temporary root only)
+        run: sudo "$(which python)" -m unittest discover -s tests -p test_delivery.py -v
       - name: Upstream SIPA packet and DMA regressions
         env:
           TMPDIR: ${{ github.workspace }}/.gpt/tests

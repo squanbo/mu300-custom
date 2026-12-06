@@ -4,7 +4,7 @@ import json,os,subprocess,sys,tempfile,unittest
 R=Path(__file__).resolve().parents[1]
 U=Path(os.environ.get('MU300_TEST_UPSTREAM',str(R/'.gpt/validation-upstream')))
 
-@unittest.skipUnless(sys.platform=='linux' and (U/'installer/tests/test_ota.py').is_file(),'Linux and pinned upstream installer fixture required')
+@unittest.skipUnless(sys.platform=='linux' and os.geteuid()==0 and (U/'installer/tests/test_ota.py').is_file(),'Linux root and pinned upstream installer fixture required')
 class Delivery(unittest.TestCase):
  def test_upgrade_and_rollback_preserve_power_buttons_sa_and_user_data(self):
   sys.path[:0]=[str(U/'installer'),str(U/'installer/tests')]
