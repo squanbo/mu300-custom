@@ -71,7 +71,7 @@ return view.extend({
             E('div',{class:'mud-card mp-help'},[E('div',{class:'mp-help-title'},['如何恢复网络']),E('div',{class:'mp-help-grid'},[E('div',{class:'mp-help-item'},[E('strong',{},['短按设备按键']),E('p',{},['短按电源键或 Wi-Fi 键，开始唤醒。'])]),E('div',{class:'mp-help-item'},[E('strong',{},['连接 USB 或电源']),E('p',{},['连接 USB 电脑，或从电池供电切换到外部电源。'])]),E('div',{class:'mp-help-item'},[E('strong',{},['先恢复热点，再连接蜂窝']),E('p',{},['通常约 10 秒内开始处理，蜂窝注册可能需要更久。'])])]),E('div',{class:'mp-alert'},['休眠后不能靠搜索 Wi-Fi 或远程网络请求唤醒。启用前请确认能操作按键或连接 USB。'])]),
             E('details',{class:'mp-details'},[E('summary',{},['适用范围与保护条件']),E('div',{},['此兼容版不接管充电、CPU、SA/NSA 或 SIM 权限设置。双卡双待、切卡、拨号中或客户端状态无法确认时，会跳过自动休眠。'])])
         ]);
-        this.paint(data);poll.add(function(){return get().then(function(s){self.paint(s);});},10);return root;
+        this.paint(data);poll.add(function(){return get().then(function(s){self.paint(s);});},60);return root;
     },
     paint:function(data){
         if(!data||!data.ok)return;
