@@ -16,11 +16,11 @@
 
 ## 当前迁移状态（0.3.0-rc1）
 
-此分支把源码补丁迁移至 `47a96b3`，尚未交付完整新版系统或完成新版驱动实机验收。已发布的稳定包仍为 [v0.2.0](https://github.com/squanbo/mu300-custom/releases/tag/v0.2.0)，适用它自己的旧基线。
+此分支把源码补丁迁移至 `47a96b3`，尚未交付完整新版系统。SIPA47 兼容回移 OTA 已在一台 U30 Air 安装并确认实际加载成对驱动；SA TLS 故障仍需 pacing，尚未根治。完整新版按键迁移及物理休眠唤醒仍待验收。已发布的稳定包仍为 [v0.2.0](https://github.com/squanbo/mu300-custom/releases/tag/v0.2.0)，适用它自己的旧基线。
 
 功能保留/合并取舍和当前构建边界见[47a96b3迁移结论](docs/BASELINE-47a96b3.md)。
 
-上游已有 SIPA 数据包/DMA 所有权修复，现构建 `sipa-core.ko` 与 `sipa_eth.ko` 两个模块的对照版本：纯上游、上游加可选 pacing。是否仍需 pacing，必须在 SA 下做对照测试后决定。源码检查通过不能证明 TLS 故障已解决。
+上游已有 SIPA 数据包/DMA 所有权修复，现构建 `sipa-core.ko` 与 `sipa_eth.ko` 两个模块的对照版本：纯上游、上游加可选 pacing。实机开/关对照后仍应保留 pacing；降低到 750/500/250µs 会增加原 TLS 错误。测试边界、完整统计和补丁清单见[2026-12-06 实机记录](docs/DEVICE-VALIDATION-20261206.md)。
 
 完整新版固件缺少上游登记的外部构建材料，详见[构建条件](docs/BUILDING.md#完整系统构建条件)。当前模块构建是将新版 SIPA 源码适配到旧参考 Image 的兼容性试验，并非完整升级到新版内核。
 
@@ -29,7 +29,7 @@
 - 目标上游源码：`47a96b3289bdbf6386fc9010ab43731bc98a7410`，以 `project.json` 为准。
 - 参考系统：MU300/U30 Air 系列的 OpenWrt 25.12.5，ARM64，内核 **6.18.54**。实机验证来自一台 U30 Air；其他机型未完成同等验收。
 - 模块源码来自上述新提交；内核/BTF 参考来自 `b91e2974ef13552c18a34e3ac6184fdfe6bb5e30`。两个来源分开记录，不能用同一个内核版本号掩盖差异。
-- 新构建成对模块尚未实机验证，`reference/target.json` 的 `validated_modules` 保持为空；旧单模块哈希只作历史记录。
+- SIPA47 加 pacing 的成对模块已完成单台设备加载及 SA 对照；纯上游二进制未独立加载。完整新版系统/按键迁移未据此通过，`reference/target.json` 的 `validated_modules` 仍保持为空，避免扩大通用适用范围。
 - 上游参考镜像有 `source_dirty=true`：相同内核版本号和 vermagic 不能单独证明 ABI 兼容。
 - 射频节电采用 kanoqwq 分支现有 AT/锁/权限接口，不接管充电、CPU、SA/NSA 或 SIM 策略。双卡双待等不确定状态跳过自动休眠。
 
