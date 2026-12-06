@@ -14,6 +14,8 @@ jobs=${BUILD_JOBS:-$(nproc)}
 kv=6.18.54
 commit=47a96b3289bdbf6386fc9010ab43731bc98a7410
 source="$work/mu300-linux"
+kernel_ref=b91e2974ef13552c18a34e3ac6184fdfe6bb5e30
+kernel_port="$work/kernel-port-reference"
 kernel="$work/linux-$kv"
 out="$work/kernel-out"
 sdk="$project/.gpt/kernel-sdk.tar.gz"
@@ -29,6 +31,13 @@ if [[ ! -d "$source/.git" ]]; then
 fi
 [[ "$(git -C "$source" rev-parse HEAD)" == "$commit" ]]
 git -C "$source" diff --quiet
+if [[ ! -d "$kernel_port" ]]; then
+    git -C "$source" fetch --depth 1 origin "$kernel_ref"
+    git -C "$source" worktree add --detach "$kernel_port" "$kernel_ref"
+fi
+[[ "$(git -C "$kernel_port" rev-parse HEAD)" == "$kernel_ref" ]]
+# This compatibility artifact targets the installed reference Image. The
+# newer SIPA source does not silently change its kernel/BTF build reference.
 if [[ -f "$sdk" && ! -f "$out/.sa-pacing-sdk-ready" ]]; then
     tar -xzf "$sdk" -C "$work"
 fi
@@ -43,8 +52,8 @@ if [[ ! -d "$kernel" ]]; then
     printf '%s\n' "$checksum" > "$artifacts/kernel-archive.sha256"
     tar -xJf "$work/kernel.tar.xz" -C "$work"
 fi
-python3 "$source/upstream/port/install.py" "$kernel"
-for patchfile in "$source"/upstream/patches/*.patch "$source"/upstream/patches/6.18/*.patch; do
+python3 "$kernel_port/upstream/port/install.py" "$kernel"
+for patchfile in "$kernel_port"/upstream/patches/*.patch "$kernel_port"/upstream/patches/6.18/*.patch; do
     [[ -f "$patchfile" ]] || continue
     # Match the pinned upstream build.sh default (up to two context lines).
     # Our SIPA patch below still uses strict git apply with no fuzz.
@@ -106,11 +115,11 @@ grep -Eq '\.BTF[[:space:]]+PROGBITS' "$artifacts/elf-sections.txt"
 git -C "$source" diff --check
 printf 'source_commit=%s\ncompiler=%s\nvalidated_on_device=no\n' "$commit" "$compiler" > "$artifacts/build-info.txt"
 (cd "$artifacts" && sha256sum sipa_eth*.ko upstream/*.ko sa-pacing/*.ko kernel.config *.patch > SHA256SUMS)
-python3 - "$artifacts" "$commit" "$compiler" <<'PY'
+python3 - "$artifacts" "$commit" "$compiler" "$kernel_ref" <<'PY'
 from pathlib import Path
 import hashlib,json,sys
 p=Path(sys.argv[1]);digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
-r=dict(source_commit=sys.argv[2],compiler=sys.argv[3],kernel_release='6.18.54',config_sha256=digest(p/'kernel.config'),device_validated=False,
+r=dict(source_commit=sys.argv[2],kernel_source_commit=sys.argv[4],compiler=sys.argv[3],kernel_release='6.18.54',config_sha256=digest(p/'kernel.config'),device_validated=False,
        profiles={n:{f.name:digest(f) for f in sorted((p/n).glob('*.ko'))} for n in ('upstream','sa-pacing')})
 (p/'build-receipt.json').write_text(json.dumps(r,indent=2)+'\n')
 PY
