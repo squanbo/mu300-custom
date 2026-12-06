@@ -86,6 +86,8 @@ make -C "$kernel" O="$out" modules_prepare
 test -s "$out/scripts/module.lds"
 # Run the upstream packet ownership/DMA fixtures before adding optional pacing.
 (cd "$source" && TMPDIR="$work" python3 -m unittest discover -s tests -p 'test_sipa*.py' -v)
+(cd "$source" && TMPDIR="$work" python3 tests/test_sipa_flow_order.py)
+TMPDIR="$work" python3 "$project/tools/check_paced_retry.py" --source "$source"
 modem="$source/upstream/modules/sprd_modem"
 make -C "$out" M="$modem" -j"$jobs" modules
 mkdir -p "$artifacts/upstream" "$artifacts/sa-pacing"

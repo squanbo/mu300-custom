@@ -37,6 +37,7 @@ jobs:
         run: |
           python -m unittest discover -s .gpt/validation-upstream/tests -p 'test_sipa*.py' -v
           python .gpt/validation-upstream/tests/test_sipa_flow_order.py
+          python tools/check_paced_retry.py --source .gpt/validation-upstream
       - run: node tests/sa-ui.cjs
       - run: bash tests/mobile-power.sh
       - run: python tools/bundle.py
