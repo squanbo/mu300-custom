@@ -1,10 +1,10 @@
 {
   "name": "mu300-custom",
-  "version": "0.2.0",
+  "version": "0.3.0-rc1",
   "upstream": {
     "repository": "https://github.com/kanoqwq/mu300-linux.git",
     "tracking_branch": "minikano-openwrt-feats",
-    "commit": "b91e2974ef13552c18a34e3ac6184fdfe6bb5e30"
+    "commit": "47a96b3289bdbf6386fc9010ab43731bc98a7410"
   },
   "features": [
     "sa-pacing",

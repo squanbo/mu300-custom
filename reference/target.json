@@ -1,11 +1,13 @@
 {
   "version": "0.1.0",
-  "status": "experimental-device-tested-with-limitations",
+  "status": "source-rebased-build-pending-device-validation",
   "source_repository": "https://github.com/kanoqwq/mu300-linux.git",
-  "source_commit": "b91e2974ef13552c18a34e3ac6184fdfe6bb5e30",
+  "source_commit": "47a96b3289bdbf6386fc9010ab43731bc98a7410",
   "source_files_sha256": {
-    "upstream/modules/sprd_modem/sipa_v3/sipa_eth.c": "1bdc02e1f1349d57053ddd1472b85f1b06d93f2404d2d1612b4d34fb0f155285",
-    "upstream/modules/sprd_modem/sipa_v3/sipa_eth.h": "5f644d149473c4cd0478cf0c107075706aa2240458b6fcf077dae86d390d3aff"
+    "upstream/modules/sprd_modem/sipa_v3/sipa_eth.c": "e981f040ca92955eafa718c949a04ff3c603fd0412bf00a639cc690616c9a17c",
+    "upstream/modules/sprd_modem/sipa_v3/sipa_eth.h": "5f644d149473c4cd0478cf0c107075706aa2240458b6fcf077dae86d390d3aff",
+    "upstream/modules/sprd_modem/sipa_v3/sipa_skb_recv.c": "898d6fad4fc253653f24243ca4e39383e18ea01c6cd0275c1087cd7d8d8e09ce",
+    "upstream/modules/sprd_modem/sipa_v3/sipa_skb_send.c": "d8ae1d5182a4a471a622ef0358d1e0809ff0ba21ecca6de078523233c8a54897"
   },
   "kernel_release": "6.18.54",
   "expected_vermagic": "6.18.54 SMP mod_unload aarch64",
@@ -15,5 +17,15 @@
   "reference_original_module_sha256": "ed9d39223b5c8e4195ad0bef539383a4d72cbd8169859f936bbcd8ec897849f7",
   "source_dirty_on_reference_device": true,
   "upstream_issue": "https://github.com/dikeckaan/mu300-linux/issues/496",
-  "validated_module_sha256": "3d5bda9e92ce9133b1f9b80e4fa267af2427a6b2a09e58d8a9caaaee4e91afeb"
+  "previous_validated_module_sha256": "3d5bda9e92ce9133b1f9b80e4fa267af2427a6b2a09e58d8a9caaaee4e91afeb",
+  "validated_modules": {},
+  "required_modules": [
+    "sipa-core.ko",
+    "sipa_eth.ko"
+  ],
+  "reference_kernel_source_commit": "b91e2974ef13552c18a34e3ac6184fdfe6bb5e30",
+  "test_profiles": [
+    "upstream",
+    "sa-pacing"
+  ]
 }

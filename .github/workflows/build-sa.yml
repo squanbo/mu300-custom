@@ -18,7 +18,7 @@ jobs:
         id: sdk
         with:
           path: .gpt/kernel-sdk.tar.gz
-          key: mu300-sdk-b91e2974-gcc15.2-${{ hashFiles('reference/kernel-6.18.54.config') }}
+          key: mu300-sdk-47a96b3-reference61854-gcc15.2-${{ hashFiles('reference/kernel-6.18.54.config') }}
       - name: Prepare compiler
         run: |
           mkdir -p .gpt/container

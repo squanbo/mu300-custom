@@ -12,7 +12,7 @@ export KBUILD_BUILD_TIMESTAMP='Tue Nov 17 19:01:56 UTC 2026'
 export LOCALVERSION=
 jobs=${BUILD_JOBS:-$(nproc)}
 kv=6.18.54
-commit=b91e2974ef13552c18a34e3ac6184fdfe6bb5e30
+commit=47a96b3289bdbf6386fc9010ab43731bc98a7410
 source="$work/mu300-linux"
 kernel="$work/linux-$kv"
 out="$work/kernel-out"
@@ -75,13 +75,19 @@ python3 "$project/scripts/verify-config.py" "$project/reference/kernel-6.18.54.c
 test -s "$out/vmlinux.symvers"
 make -C "$kernel" O="$out" modules_prepare
 test -s "$out/scripts/module.lds"
+# Run the upstream packet ownership/DMA fixtures before adding optional pacing.
+(cd "$source" && TMPDIR="$work" python3 -m unittest discover -s tests -p 'test_sipa*.py' -v)
 modem="$source/upstream/modules/sprd_modem"
 make -C "$out" M="$modem" -j"$jobs" modules
-cp "$modem/sipa_v3/sipa_eth.ko" "$artifacts/sipa_eth.baseline.ko"
+mkdir -p "$artifacts/upstream" "$artifacts/sa-pacing"
+cp "$modem/sipa_v3/sipa-core.ko" "$artifacts/upstream/"
+cp "$modem/sipa_v3/sipa_eth.ko" "$artifacts/upstream/"
 python3 "$project/scripts/verify-source.py" "$source"
 git -C "$source" apply --check "$project/patches/kernel/0001-sipa-eth-sa-tx-pacing.patch"
 git -C "$source" apply "$project/patches/kernel/0001-sipa-eth-sa-tx-pacing.patch"
 make -C "$out" M="$modem" -j"$jobs" modules
+cp "$modem/sipa_v3/sipa-core.ko" "$artifacts/sa-pacing/"
+cp "$modem/sipa_v3/sipa_eth.ko" "$artifacts/sa-pacing/"
 cp "$modem/sipa_v3/sipa_eth.ko" "$artifacts/sipa_eth.ko"
 cp "$out/.config" "$artifacts/kernel.config"
 cp "$modem/Module.symvers" "$artifacts/modem.Module.symvers"
@@ -89,7 +95,7 @@ cp "$project/patches/kernel/0001-sipa-eth-sa-tx-pacing.patch" "$artifacts/"
 cp "$project/reference/target.json" "$artifacts/"
 cp "$project/README.md" "$artifacts/README.md"
 cp "$project/scripts/runtime-control.sh" "$artifacts/"
-${CROSS_COMPILE}strip --strip-debug "$artifacts/sipa_eth.ko" "$artifacts/sipa_eth.baseline.ko"
+${CROSS_COMPILE}strip --strip-debug "$artifacts/sipa_eth.ko" "$artifacts"/upstream/*.ko "$artifacts"/sa-pacing/*.ko
 modinfo "$artifacts/sipa_eth.ko" | tee "$artifacts/modinfo.txt"
 [[ "$(modinfo -F vermagic "$artifacts/sipa_eth.ko")" == '6.18.54 SMP mod_unload aarch64' ]]
 [[ "$(modinfo -F version "$artifacts/sipa_eth.ko")" == 'sa-pacing-0.1.0' ]]
@@ -99,5 +105,13 @@ ${CROSS_COMPILE}readelf -SW "$artifacts/sipa_eth.ko" > "$artifacts/elf-sections.
 grep -Eq '\.BTF[[:space:]]+PROGBITS' "$artifacts/elf-sections.txt"
 git -C "$source" diff --check
 printf 'source_commit=%s\ncompiler=%s\nvalidated_on_device=no\n' "$commit" "$compiler" > "$artifacts/build-info.txt"
-(cd "$artifacts" && sha256sum sipa_eth*.ko kernel.config *.patch > SHA256SUMS)
+(cd "$artifacts" && sha256sum sipa_eth*.ko upstream/*.ko sa-pacing/*.ko kernel.config *.patch > SHA256SUMS)
+python3 - "$artifacts" "$commit" "$compiler" <<'PY'
+from pathlib import Path
+import hashlib,json,sys
+p=Path(sys.argv[1]);digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+r=dict(source_commit=sys.argv[2],compiler=sys.argv[3],kernel_release='6.18.54',config_sha256=digest(p/'kernel.config'),device_validated=False,
+       profiles={n:{f.name:digest(f) for f in sorted((p/n).glob('*.ko'))} for n in ('upstream','sa-pacing')})
+(p/'build-receipt.json').write_text(json.dumps(r,indent=2)+'\n')
+PY
 echo 'BUILD PASSED: experimental artifact; device A/B validation is still required.'
