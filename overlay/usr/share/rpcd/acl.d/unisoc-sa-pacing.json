@@ -1,0 +1,7 @@
+{
+  "unisoc-sa-pacing": {
+    "description": "网络锁定页的全局 SA 发送延迟控制",
+    "read": {"ubus": {"unisoc-sa-pacing": ["get"]}},
+    "write": {"ubus": {"unisoc-sa-pacing": ["set"]}}
+  }
+}

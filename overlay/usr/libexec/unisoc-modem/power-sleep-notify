@@ -1,0 +1,58 @@
+#!/bin/sh
+# Reuse the existing configured sender, renderer, TLS pinning and delivery log.
+export MU300_FORWARD_LIBRARY=1
+. /usr/libexec/unisoc-modem/sms-forward
+unset MU300_FORWARD_LIBRARY
+summary() {
+    json_init; json_add_boolean ok "$1"; json_add_string result "$2"
+    case ${profile:-} in shared|sim0|sim1) json_add_string profile "$profile" ;; esac
+    json_dump
+}
+json_load "$(cat)" || { summary 0 invalid_config; exit 0; }
+json_get_var notice_id id
+json_get_var notice_test test 0
+json_get_var notice_radio radio_off 1
+json_get_var notice_slot slot 0
+case "$notice_id" in ''|*[!a-f0-9]*) summary 0 invalid_config; exit 0 ;; esac
+[ ${#notice_id} = 32 ] || { summary 0 invalid_config; exit 0; }
+case "$notice_test:$notice_radio:$notice_slot" in [01]:[01]:[01]) ;; *) summary 0 invalid_config; exit 0 ;; esac
+ensure_base || { summary 0 storage_failed; exit 0; }
+exec 8> "$BASE/state.lock"
+flock -w 5 8 || { summary 0 forward_busy; exit 0; }
+read_mode || { summary 0 invalid_config; exit 0; }
+selected=shared
+[ "$forward_mode" != per_sim ] || selected=sim$notice_slot
+select_profile "$selected" && load_config || { summary 0 invalid_config; exit 0; }
+[ "$enabled" = 1 ] || { summary 0 disabled; exit 0; }
+if [ "$notice_test" = 1 ]; then test_gate || { summary 0 forward_test_wait; exit 0; }; fi
+claim=${MU300_FORWARD_RUNTIME:-/run}/mu300-power-sleep.claim
+last_id=
+[ ! -r "$claim" ] || read -r last_id < "$claim"
+[ "$last_id" != "$notice_id" ] || { summary 0 duplicate; exit 0; }
+# Claim before sending: never retry an ambiguous accepted-but-unacknowledged send.
+printf '%s\n' "$notice_id" > "$claim.new.$$" && mv -f "$claim.new.$$" "$claim" || { summary 0 storage_failed; exit 0; }
+export MU300_SIM_SLOT=$notice_slot
+if [ "$notice_slot" = 1 ]; then
+    export MU300_SMS_POOL=$ROOT_POOL/sim1 MU300_AT_DIR=/run/mu300-at4
+    export MU300_SMS_OP_LOCK=/tmp/mu300-sms-op-sim1.lock MU300_SMS_DIRECT_FLAG=/run/mu300-sms-direct-sim1
+else
+    export MU300_SMS_POOL=$ROOT_POOL MU300_AT_DIR=/run/mu300-at
+    export MU300_SMS_OP_LOCK=/tmp/mu300-sms-op.lock MU300_SMS_DIRECT_FLAG=/run/mu300-sms-direct
+fi
+case "${template_language:-zh}:$notice_test:$notice_radio" in
+    en:1:*) detail='Sleep notice test; radios stay on.' ;;
+    en:0:1) detail='Sleeping soon: Wi-Fi and radio off. Key/USB wakes.' ;;
+    en:0:0) detail='Sleeping soon: Wi-Fi off. Key/USB wakes.' ;;
+    tr:1:*) detail='Uyku testi; kablosuzlar acik kalacak.' ;;
+    tr:0:*) detail='Birazdan uyku. Tus veya USB ile uyandir.' ;;
+    *:1:*) detail='休眠通知测试：本次不实际休眠，Wi-Fi和蜂窝保持开启。' ;;
+    *:0:1) detail='即将进入空闲节电，Wi-Fi和蜂窝将关闭。短按按键或接入USB可唤醒。' ;;
+    *) detail='即将进入空闲节电，Wi-Fi将关闭，蜂窝保持开启。短按按键或接入USB可唤醒。' ;;
+esac
+# Do not alter the saved provider timeout; cap only this bounded pre-sleep send.
+[ "$webhook_timeout" -le 12 ] || webhook_timeout=12
+load_state; read_result
+deliver power PowerMonitor "$detail" "$(date '+%Y-%m-%d %H:%M:%S')" || :
+record_delivery power || :
+write_result "$last_result" "$DELIVER_RESULT" || :
+if [ "$DELIVER_RESULT" = sent ]; then summary 1 sent; else summary 0 "$DELIVER_RESULT"; fi

@@ -1,0 +1,26 @@
+[
+  {
+    "path": "opt/mu300/bin/mobile-data",
+    "patch": "patches/rootfs/0001-mobile-data.patch",
+    "before_sha256": "2d8484da0c350abcc79ef3cb9c2426415d479bb6d801b40110bba4576de5f291",
+    "after_sha256": "3bd947b79a968bcab1b4fdd39773c1bceac8668b9eb814ad4603ac875dff1b8b"
+  },
+  {
+    "path": "www/luci-static/resources/view/mu300/locks.js",
+    "patch": "patches/rootfs/0002-locks.js.patch",
+    "before_sha256": "4d686911bcc34e4efbea05ffbc446129831bb62633140e877790dcf24e432547",
+    "after_sha256": "31827a9bff5bea349599c56d47f77c6f529fa1d8a7bf0cd1025eef748b205008"
+  },
+  {
+    "path": "opt/mu300/bin/mu300-sysd",
+    "patch": "patches/rootfs/0003-mu300-sysd.patch",
+    "before_sha256": "fe92f3749a2c9e64436860af3d30087ce921da3e8128f68922b3183a638e2e12",
+    "after_sha256": "e88c016e409bafdfb3a17999af974745f925d1cedf5b336d9a0d5c52a6b06aee"
+  },
+  {
+    "path": "usr/libexec/unisoc-modem/sms-forward",
+    "patch": "patches/rootfs/0004-sms-forward.patch",
+    "before_sha256": "92abd1807ba1cde0ec3d2a2ed93e1fa8eff75beaddb2f93c262b9f31e0d68bf7",
+    "after_sha256": "c3bffdd5557485438fad1c7d6f335e59b3ee74b5987a34f4ee0d96298349426c"
+  }
+]

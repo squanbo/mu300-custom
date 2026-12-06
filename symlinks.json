@@ -1,0 +1,5 @@
+{
+  "etc/rc.d/S97mu300-power": "../init.d/mu300-power",
+  "etc/rc.d/K10mu300-power": "../init.d/mu300-power",
+  "etc/rc.d/S98sa-pacing": "../init.d/sa-pacing"
+}

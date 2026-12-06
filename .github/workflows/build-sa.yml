@@ -1,0 +1,48 @@
+name: Build pinned SA module
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sa-module-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v5
+        id: sdk
+        with:
+          path: .gpt/kernel-sdk.tar.gz
+          key: mu300-sdk-b91e2974-gcc15.2-${{ hashFiles('reference/kernel-6.18.54.config') }}
+      - name: Prepare compiler
+        run: |
+          mkdir -p .gpt/container
+          cat > .gpt/container/Dockerfile <<'EOF'
+          FROM ubuntu:26.04
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              build-essential gcc-aarch64-linux-gnu bc bison flex libssl-dev \
+              libelf-dev lz4 cpio kmod python3 curl device-tree-compiler \
+              xz-utils ca-certificates pahole git patch \
+              && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker build -t mu300-sa-build .gpt/container
+      - name: Build module and evidence
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace mu300-sa-build bash scripts/build-ci.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sa-module-6.18.54-${{ github.sha }}
+          path: .gpt/artifacts/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/cache/save@v5
+        if: always() && steps.sdk.outputs.cache-hit != 'true' && hashFiles('.gpt/kernel-sdk.tar.gz') != ''
+        with:
+          path: .gpt/kernel-sdk.tar.gz
+          key: ${{ steps.sdk.outputs.cache-primary-key }}

@@ -1,0 +1,1 @@
+{"admin/system/mu300-buttons":{"title":"按键设置","order":59,"action":{"type":"view","path":"mu300/buttons"},"depends":{"acl":["mu300-buttons"]}}}

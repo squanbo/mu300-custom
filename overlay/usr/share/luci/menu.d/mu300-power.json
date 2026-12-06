@@ -1,0 +1,8 @@
+{
+  "admin/system/mu300-power": {
+    "title": "空闲节电",
+    "order": 58,
+    "action": {"type": "view", "path": "mu300/power-idle"},
+    "depends": {"acl": ["mu300-power"]}
+  }
+}

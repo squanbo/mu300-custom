@@ -1,0 +1,7 @@
+{
+  "mu300-power": {
+    "description": "MU300 空闲无线电节电管理",
+    "read": {"ubus": {"mu300-power": ["get"]}},
+    "write": {"ubus": {"mu300-power": ["configure", "wake", "notice_test"]}}
+  }
+}

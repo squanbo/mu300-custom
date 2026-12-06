@@ -1,0 +1,17 @@
+{
+  "name": "mu300-custom",
+  "version": "0.2.0",
+  "upstream": {
+    "repository": "https://github.com/kanoqwq/mu300-linux.git",
+    "tracking_branch": "minikano-openwrt-feats",
+    "commit": "b91e2974ef13552c18a34e3ac6184fdfe6bb5e30"
+  },
+  "features": [
+    "sa-pacing",
+    "idle-power",
+    "pre-sleep-notice",
+    "button-actions"
+  ],
+  "kernel_release": "6.18.54",
+  "public_defaults": "opt-in"
+}

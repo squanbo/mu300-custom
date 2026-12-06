@@ -1,0 +1,8 @@
+{
+  "power_short": "led",
+  "power_long": "poweroff",
+  "wifi_short": "led",
+  "wifi_double": "band",
+  "wifi_long": "hotspot",
+  "double_ms": 500
+}

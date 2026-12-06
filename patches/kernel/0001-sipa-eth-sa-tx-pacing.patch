@@ -1,0 +1,160 @@
+diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c b/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c
+--- a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c
++++ b/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c
+@@ -14,12 +14,14 @@
+ #define pr_fmt(fmt) "sipa_eth: " fmt
+ 
+ #include <linux/debugfs.h>
++#include <linux/delay.h>
+ #include <linux/device.h>
+ #include <linux/etherdevice.h>
+ #include <linux/if_arp.h>
+ #include <linux/init.h>
+ #include <linux/ip.h>
+ #include <linux/ipv6.h>
++#include <linux/ktime.h>
+ #include <linux/module.h>
+ #include <linux/netdevice.h>
+ #include <linux/of_device.h>
+@@ -39,6 +41,76 @@
+ #define SIPA_ETH_IFACE_PREF "sipa_eth"
+ 
+ static spinlock_t queue_lock; /* spin-lock for queue status protection */
++
++/* Experimental opt-in workaround for SA TLS failures (mu300-linux #496).
++ * This driver has one TX queue and does not set NETIF_F_LLTX: the netdev
++ * TX lock serializes these per-device fields, including across CPUs.
++ * The kernel does not know the radio mode; when enabled this also paces
++ * eligible packets on LTE/NSA. No AT command or radio change is made here.
++ */
++static unsigned int sa_gap_us;
++static unsigned int sa_pace_min = 128;
++static unsigned int sa_pace_max = 1400;
++static unsigned int sa_prev_max = 1400;
++
++static int sipa_eth_set_gap(const char *val, const struct kernel_param *kp)
++{
++	unsigned int gap;
++	int ret;
++
++	ret = kstrtouint(val, 0, &gap);
++	if (ret)
++		return ret;
++	/* ndo_start_xmit cannot sleep. Bound the opt-in busy wait to 1 ms. */
++	if (gap > 1000)
++		return -ERANGE;
++	WRITE_ONCE(*(unsigned int *)kp->arg, gap);
++	return 0;
++}
++
++static const struct kernel_param_ops sipa_eth_gap_ops = {
++	.set = sipa_eth_set_gap,
++	.get = param_get_uint,
++};
++
++module_param_cb(sa_gap_us, &sipa_eth_gap_ops, &sa_gap_us, 0644);
++MODULE_PARM_DESC(sa_gap_us, "SA workaround: minimum TX gap in us, 0..1000 (0 disables)");
++module_param_named(sa_pace_min, sa_pace_min, uint, 0644);
++MODULE_PARM_DESC(sa_pace_min, "Minimum paced skb length including any Ethernet header");
++module_param_named(sa_pace_max, sa_pace_max, uint, 0644);
++MODULE_PARM_DESC(sa_pace_max, "Maximum paced skb length (0 disables upper bound)");
++module_param_named(sa_prev_max, sa_prev_max, uint, 0644);
++MODULE_PARM_DESC(sa_prev_max, "Pace only after skb at most this long (0 means any)");
++
++static u64 sipa_eth_pace_tx(struct sipa_eth *eth, unsigned int len)
++{
++	unsigned int gap_us = READ_ONCE(sa_gap_us);
++	unsigned int min_len = READ_ONCE(sa_pace_min);
++	unsigned int max_len = READ_ONCE(sa_pace_max);
++	unsigned int prev_max = READ_ONCE(sa_prev_max);
++	u64 now, elapsed, gap_ns;
++	unsigned int wait_us;
++
++	if (!gap_us)
++		return 0;
++
++	now = ktime_get_ns();
++	if (!eth->pace_last_ns || len < min_len ||
++	    (max_len && len > max_len) ||
++	    (prev_max && eth->pace_prev_len > prev_max))
++		return now;
++
++	gap_ns = (u64)gap_us * NSEC_PER_USEC;
++	elapsed = now - eth->pace_last_ns;
++	if (elapsed < gap_ns) {
++		wait_us = DIV_ROUND_UP_ULL(gap_ns - elapsed, NSEC_PER_USEC);
++		udelay(wait_us);
++		eth->pace_delays++;
++		eth->pace_wait_us += wait_us;
++		now = ktime_get_ns();
++	}
++	return now;
++}
+ 
+ #ifdef CONFIG_DEBUG_FS
+ static struct dentry *root;
+@@ -95,6 +167,8 @@
+ 	unsigned long flags;
+ 	__sum16 *csum = NULL, saved_csum = 0;
+ 	bool header_pushed = false;
++	u64 handoff_ns;
++	unsigned int handoff_len;
+ 
+ 	if (sipa_eth->state != DEV_ON) {
+ 		pr_err("called when %s is down\n", dev->name);
+@@ -145,6 +219,8 @@
+ 		}
+ 	}
+ 
++	handoff_len = skb->len;
++	handoff_ns = sipa_eth_pace_tx(sipa_eth, handoff_len);
+ 	ret = sipa_nic_tx(sipa_eth->nic_id, pdata->src_id, netid, skb);
+ 	if (unlikely(ret != 0)) {
+ 		/* No ownership transfer on failure. The qdisc retries this same skb;
+@@ -167,6 +243,13 @@
+ 		return NETDEV_TX_BUSY;
+ 	}
+ 
++	/* The skb is owned by SIPA now: use only values cached before the call.
++	 * Track every successful handoff, not just packets in the paced band.
++	 * A BUSY/error above must not be recorded as a successful handoff.
++	 */
++	sipa_eth->pace_last_ns = handoff_ns;
++	sipa_eth->pace_prev_len = handoff_len;
++
+ 	/* update netdev statistics */
+ 	stats->tx_packets++;
+ 	stats->tx_bytes += len;
+@@ -469,6 +552,12 @@
+ 
+ 	seq_printf(m, "flowctl=%s\n",
+ 		   netif_queue_stopped(sipa_eth->netdev) ? "true" : "false");
++	seq_printf(m, "sa_gap_us=%u sa_pace_min=%u sa_pace_max=%u sa_prev_max=%u\n",
++		   READ_ONCE(sa_gap_us), READ_ONCE(sa_pace_min),
++		   READ_ONCE(sa_pace_max), READ_ONCE(sa_prev_max));
++	seq_printf(m, "sa_pace_delays=%llu sa_pace_wait_us=%llu\n",
++		   (unsigned long long)READ_ONCE(sipa_eth->pace_delays),
++		   (unsigned long long)READ_ONCE(sipa_eth->pace_wait_us));
+ 	seq_puts(m, "*************************************************\n");
+ 
+ 	return 0;
+@@ -537,3 +626,4 @@
+ MODULE_AUTHOR("Wade.Shu");
+ MODULE_DESCRIPTION("Unisoc Ethernet device driver for IPA");
+ MODULE_LICENSE("GPL v2");
++MODULE_VERSION("sa-pacing-0.1.0");
+diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.h b/upstream/modules/sprd_modem/sipa_v3/sipa_eth.h
+--- a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.h
++++ b/upstream/modules/sprd_modem/sipa_v3/sipa_eth.h
+@@ -52,6 +52,11 @@
+ 	struct sipa_eth_dtrans_stats dt_stats;
+ 	struct net_device_stats *stats;
+ 	struct sipa_eth_init_data *pdata;
++	/* Private to this single-TX-queue device; no change to existing offsets. */
++	u64 pace_last_ns;
++	u64 pace_delays;
++	u64 pace_wait_us;
++	u32 pace_prev_len;
+ };
+ 
+ /* Struct of data transfer statistics */

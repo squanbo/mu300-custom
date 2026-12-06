@@ -1,0 +1,1 @@
+{"mu300-buttons":{"description":"MU300 实体按键动作设置","read":{"ubus":{"mu300-power":["buttons_get"]}},"write":{"ubus":{"mu300-power":["buttons_configure"]}}}}

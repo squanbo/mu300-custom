@@ -1,0 +1,15 @@
+--- a/usr/libexec/unisoc-modem/sms-forward
++++ b/usr/libexec/unisoc-modem/sms-forward
+@@ -1073,6 +1073,7 @@
+     write_result "$DELIVER_RESULT" "$power_last_result" || :
+     reply_ok
+ }
++if [ "${MU300_FORWARD_LIBRARY:-0}" != 1 ]; then
+ case "${1:-}" in
+     call-event) process_call_event ;;
+     get) get_view "${2:-shared}" ;;
+@@ -1084,3 +1085,4 @@
+     run) run_daemon ;;
+     *) echo 'usage: sms-forward {get|status|set|test-run|run}' >&2; exit 2 ;;
+ esac
++fi

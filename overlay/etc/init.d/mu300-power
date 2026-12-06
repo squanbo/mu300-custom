@@ -1,0 +1,19 @@
+#!/bin/sh /etc/rc.common
+START=97
+STOP=10
+USE_PROCD=1
+start_service() {
+    rm -f /run/mu300-power/shutdown
+    procd_open_instance power
+    procd_set_param command /usr/bin/python3 /usr/lib/mu300-power/mu300_power.py daemon
+    procd_set_param respawn 3600 10 0
+    procd_set_param term_timeout 210
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_close_instance
+}
+shutdown() {
+    mkdir -p /run/mu300-power
+    touch /run/mu300-power/shutdown
+    stop
+}

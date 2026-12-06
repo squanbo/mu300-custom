@@ -1,0 +1,9 @@
+.gpt/
+__pycache__/
+*.pyc
+*.ko
+*.ota
+*.zip
+*.tar*
+*.img*
+.env*

@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "battery_minutes": 10,
+  "saver_minutes": 5,
+  "saver_below": 20,
+  "plugged_minutes": 0,
+  "radio_off": true,
+  "notify_before_sleep": true
+}
