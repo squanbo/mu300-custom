@@ -1,0 +1,16 @@
+#!/bin/sh
+# Delegate hotspot ownership to the upstream backend. Never call global wifi down.
+set -eu
+. /usr/share/libubox/jshn.sh
+json_load "$(/usr/libexec/unisoc-modem/hotspot status)"
+json_get_var available available 0
+json_get_var enabled enabled
+[ "$available" = 1 ] || exit 1
+case "$enabled" in
+    1) operation=off ;;
+    0) operation=on ;;
+    *) exit 1 ;;
+esac
+json_load "$(/usr/libexec/unisoc-modem/hotspot "$operation")"
+json_get_var ok ok 0
+[ "$ok" = 1 ]

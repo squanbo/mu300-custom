@@ -1,11 +1,12 @@
 #!/bin/sh
 case "$1:$2" in
-    list:) echo '{"get":{},"configure":{"enabled":true,"battery_minutes":0,"saver_minutes":0,"saver_below":0,"plugged_minutes":0,"radio_off":true,"notify_before_sleep":true},"wake":{},"notice_test":{},"buttons_get":{},"buttons_configure":{"power_short":"","power_long":"","wifi_short":"","wifi_double":"","wifi_long":"","double_ms":0}}' ;;
+    list:) echo '{"get":{},"configure":{"enabled":true,"battery_minutes":0,"saver_minutes":0,"saver_below":0,"plugged_minutes":0,"radio_off":true,"notify_before_sleep":true},"wake":{},"notice_test":{},"buttons_get":{},"buttons_use_upstream":{},"buttons_configure":{"power_short":"","power_long":"","wifi_short":"","wifi_double":"","wifi_long":"","double_ms":0}}' ;;
     call:get) /usr/bin/mu300-power status ;;
     call:configure) /usr/bin/mu300-power configure ;;
     call:wake) /usr/bin/mu300-power request-wake ;;
     call:notice_test) /usr/bin/mu300-power notice-test ;;
     call:buttons_get) /usr/bin/mu300-power buttons-get ;;
+    call:buttons_use_upstream) /usr/bin/mu300-power buttons-use-upstream ;;
     call:buttons_configure) /usr/bin/mu300-power buttons-configure ;;
     *) echo '{"ok":false,"error":"未知电源管理操作"}' ;;
 esac

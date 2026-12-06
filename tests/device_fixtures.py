@@ -20,24 +20,44 @@ cases=[('power-wake','idle','116 short','',{},True,False),
        ('wifi-single','active','138 short','',{},False,False),
        ('wifi-double','active','138 short','138 short',{},False,True),
        ('double-disabled','active','138 short','138 short',{'wifi_double':'none'},False,False),
-       ('single-configured','active','138 short','',{'wifi_short':'band'},False,True)]
+       ('single-configured','active','138 short','',{'wifi_short':'band'},False,True),
+       ('native-power-wake','idle','116 short','',None,True,False),
+       ('native-wifi-wake','idle','138 short','',None,True,False),
+       ('native-single','active','138 short','',None,False,False),
+       ('native-double','active','138 short','138 short',None,False,False),
+       ('native-power-repeats','active','116 short','116 short',None,False,False),
+       ('invalid-config-skips','active','138 short','',{'double_ms':'bad'},False,False),
+       ('invalid-config-still-wakes','idle','138 short','',{'double_ms':'bad'},True,False),
+       ('custom-power-long-disabled','active','116 long','',{'power_long':'none'},False,False),
+       ('custom-hotspot-owner','active','138 long','',{},False,False)]
 for name,state,first,second,cfg,wake,band in cases:
  d=T/'tests'/name
  if d.exists():shutil.rmtree(d)
  trace=d/'trace';bin=d/'bin';bin.mkdir(parents=True,exist_ok=True)
  raw(d/'proc/uptime','10000.00 0\n');raw(d/'etc/openwrt_release','test\n')
- raw(d/'etc/mu300/button-actions.json',json.dumps(cfg));raw(d/'run/mu300-power/state.json',json.dumps({'state':state}))
+ if cfg is not None:raw(d/'etc/mu300/button-actions.json',json.dumps(cfg))
+ (d/'etc/config').mkdir(parents=True,exist_ok=True)
+ raw(d/'run/mu300-power/state.json',json.dumps({'state':state}))
  exe(bin/'mu300-device','echo u30air')
- for cmd in ('mu300-power','mu300-led','mu300-wifi-band','wifi','poweroff','systemctl','ubus','logger'):
+ for cmd in ('mu300-power','mu300-led','mu300-wifi-band','mu300-custom-hotspot','native-buttons','wifi','poweroff','systemctl','ubus','logger'):
   exe(bin/cmd,'printf "%s %s\\n" "'+cmd+'" "$*" >> "$TRACE"\nexit 0')
  exe(bin/'fake-keys',"printf '%s\\n' '"+first+"'\n"+("printf '%s\\n' '"+second+"'\n" if second else '')+'sleep 1')
  env=dict(os.environ,MU300_SYSROOT=str(d),MU300_RUN=str(d/'run'),MU300_KEYS_BIN=str(bin/'fake-keys'),MU300_SYSD_PARTS='keys',MU300_SYSD_ONCE='1',MU300_SYSD_LOG=str(d/'log'),TRACE=str(trace),PATH=str(bin)+':/usr/sbin:/usr/bin:/sbin:/bin')
- r=subprocess.run(['ucode',str(T/'sysd')],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=8)
+ # Redirect only the fixed child binary, leaving the production event/action
+ # code and real UCI module intact. No native helper touches the host radios.
+ script=d/'sysd'
+ text=(T/'sysd').read_text().replace("'/usr/libexec/unisoc-modem/buttons'", "'"+str(bin/'native-buttons')+"'")
+ raw(script,text)
+ r=subprocess.run(['ucode',str(script)],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=8)
  assert r.returncode==0,(name,r.stderr.decode())
  text=trace.read_text() if trace.exists() else ''
  assert ('mu300-wifi-band toggle' in text)==band,(name,text)
  assert ('button wake requested:' in (d/'log').read_text() if (d/'log').exists() else False)==wake,(name,text)
  if wake:assert (d/'run/mu300-power/wake').exists() and 'wifi down' not in text and 'poweroff ' not in text,(name,text)
+ if name=='native-double':assert 'native-buttons run function double' in text,(name,text)
+ if name=='native-power-repeats':assert text.count('mu300-led wake')==2 and 'native-buttons' not in text,(name,text)
+ if name=='custom-power-long-disabled':assert 'poweroff ' not in text,(name,text)
+ if name=='custom-hotspot-owner':assert 'mu300-custom-hotspot' in text and 'wifi down' not in text,(name,text)
  print('PASS',name)
 
 # Test the sender wrapper with jshn and fake engine functions; no network call.

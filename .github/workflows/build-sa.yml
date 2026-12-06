@@ -18,7 +18,7 @@ jobs:
         id: sdk
         with:
           path: .gpt/kernel-sdk.tar.gz
-          key: mu300-sdk-b91e2974-gcc15.2-${{ hashFiles('reference/kernel-6.18.54.config') }}
+          key: mu300-sdk-b91e2974-image-reference-v2-gcc15.2-${{ hashFiles('reference/kernel-6.18.54.config') }}
       - name: Prepare compiler
         run: |
           mkdir -p .gpt/container
@@ -28,7 +28,7 @@ jobs:
           RUN apt-get update && apt-get install -y --no-install-recommends \
               build-essential gcc-aarch64-linux-gnu bc bison flex libssl-dev \
               libelf-dev lz4 cpio kmod python3 curl device-tree-compiler \
-              xz-utils ca-certificates pahole git patch \
+              xz-utils ca-certificates pahole git patch clang libclang-rt-dev \
               && rm -rf /var/lib/apt/lists/*
           EOF
           docker build -t mu300-sa-build .gpt/container

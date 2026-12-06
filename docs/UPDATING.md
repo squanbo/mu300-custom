@@ -28,12 +28,13 @@ git switch -c update/upstream-YYYYMMDD
 
 ## 3. 迁移改动
 
-检查 `patches/rootfs/manifest.json` 的四个接口：
+检查 `patches/rootfs/manifest.json` 的六个接口：
 
 - mobile-data：RF持有、SFUN关闭/读回及权限恢复，不能绕过新的拨号/SIM事务锁。
 - locks.js：SA模块的引入、挂载、销毁；保留新版的锁定逻辑。
 - mu300-sysd：实际按键监听、节电唤醒优先级、单双击分发。不能只改未运行的legacy mu300-buttons。
 - sms-forward：library加载保护；继续复用上游发送器、TLS及响应检查，不能上传目标配置。
+- buttons.py 与 buttons.js：自定义配置存在时阻止原生编辑器重复保存；没有自定义配置时完整保留原生所有权。
 
 先检查上游是否已经解决某项问题，避免重复注入。迁移后重新生成精确补丁和前后SHA256，再更新project.json中的上游提交。`tools/rootfs.py`拒绝不匹配的前镜像，不会使用fuzz或只替换第一个碰巧相同的字符串。
 
@@ -43,9 +44,13 @@ git switch -c update/upstream-YYYYMMDD
 
 更新内核、编译器、配置或导出符号时，重新编译SA模块。核对内核配置、vermagic、符号CRC、BTF及实际模块加载；不能用`--force`加载旧模块。
 
-当前Actions脚本固定于b91e2974、6.18.54和GCC15.2.0。迁移时需审核并同步修改`scripts/build-ci.sh`、`reference/target.json`、内核配置与工作流缓存键；只改一个版本号不够。
+0.3.0候选版分别记录 SIPA 源码提交47a96b3与旧参考 Image 的内核源码b91e2974，内核6.18.54、GCC15.2.0。它是兼容性回移构建。完整新版 Image 仍需新版内核及完整配套模块，不能拿此产物替代。
 
-新模块先在可恢复的测试设备验证，确认后才更新`validated_module_sha256`。构建工具不会把任意输入模块自动标记为已验证。
+上游修复涉及 `sipa-core.ko` 和 `sipa_eth.ko`。rootfs 与 boot ramdisk 都要更新同一对模块，单独替换根文件系统里的 eth 模块不足以保证启动时加载新驱动。迁移时同步审核`scripts/build-ci.sh`、`reference/target.json`、内核配置与缓存键。
+
+新模块先在可恢复的测试设备验证，确认后才更新`validated_modules`。构建收据的 `device_validated=false` 和空验证表不能靠编译成功改为已验证。
+
+先用新版 SIPA 修复且 pacing 关闭，在同一 SA 网络重复原 HTTPS 故障测试，再与 pacing 开启比较。若原故障没有重现，这一轮只能记为未复现，不能据此删除规避补丁。期间保留用户原来的开机恢复偏好，真实切换/重启需在维护窗口完成。
 
 ## 5. 生成并升级
 

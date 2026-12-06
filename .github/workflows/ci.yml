@@ -19,8 +19,25 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: '22'
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: kanoqwq/mu300-linux
+          ref: 47a96b3289bdbf6386fc9010ab43731bc98a7410
+          path: .gpt/validation-upstream
+          submodules: recursive
+          persist-credentials: false
       - run: python tools/check.py
+      - run: python tools/check_upstream.py --source .gpt/validation-upstream --emit
       - run: python -m unittest discover -s tests -v
+      - name: Isolated OTA transaction and rollback (temporary root only)
+        run: sudo "$(which python)" -m unittest discover -s tests -p test_delivery.py -v
+      - name: Upstream SIPA packet and DMA regressions
+        env:
+          TMPDIR: ${{ github.workspace }}/.gpt/tests
+        run: |
+          python -m unittest discover -s .gpt/validation-upstream/tests -p 'test_sipa*.py' -v
+          python .gpt/validation-upstream/tests/test_sipa_flow_order.py
+          python tools/check_paced_retry.py --source .gpt/validation-upstream
       - run: node tests/sa-ui.cjs
       - run: bash tests/mobile-power.sh
       - run: python tools/bundle.py

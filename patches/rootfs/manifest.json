@@ -12,15 +12,27 @@
     "after_sha256": "31827a9bff5bea349599c56d47f77c6f529fa1d8a7bf0cd1025eef748b205008"
   },
   {
-    "path": "opt/mu300/bin/mu300-sysd",
-    "patch": "patches/rootfs/0003-mu300-sysd.patch",
-    "before_sha256": "fe92f3749a2c9e64436860af3d30087ce921da3e8128f68922b3183a638e2e12",
-    "after_sha256": "e88c016e409bafdfb3a17999af974745f925d1cedf5b336d9a0d5c52a6b06aee"
-  },
-  {
     "path": "usr/libexec/unisoc-modem/sms-forward",
     "patch": "patches/rootfs/0004-sms-forward.patch",
     "before_sha256": "92abd1807ba1cde0ec3d2a2ed93e1fa8eff75beaddb2f93c262b9f31e0d68bf7",
     "after_sha256": "c3bffdd5557485438fad1c7d6f335e59b3ee74b5987a34f4ee0d96298349426c"
+  },
+  {
+    "path": "opt/mu300/bin/mu300-sysd",
+    "patch": "patches/rootfs/0003-mu300-sysd.patch",
+    "before_sha256": "dc8debd7e588dcfb71c18fc1c78cff3aa4a53a2b5f37ad387f926763ffc6d3aa",
+    "after_sha256": "0a23d44d2205eaf7c2790e5fee39cc4cc82cbbbf57ec4774d0ad2d6c69cf368c"
+  },
+  {
+    "path": "usr/libexec/unisoc-modem/buttons.py",
+    "patch": "patches/rootfs/0005-button-owner.patch",
+    "before_sha256": "e35b743a81daf7a7ed0432440317bcef88943137a6f338be81696d4d0b9cbe68",
+    "after_sha256": "c8fe03d9624924603cc32eef5df3567f06d4549810c772f77ab422cb41c2ef82"
+  },
+  {
+    "path": "www/luci-static/resources/mu300/buttons.js",
+    "patch": "patches/rootfs/0006-button-page-owner.patch",
+    "before_sha256": "4c7b54203694fa0a9af2cc82b42bdcb1498839fc5ee371ad674f9017039e3533",
+    "after_sha256": "24114ae99c32ffa250c62628108e75946039838e7de74f27ca5b58ca2b856caf"
   }
 ]

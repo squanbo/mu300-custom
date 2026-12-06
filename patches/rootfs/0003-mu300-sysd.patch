@@ -5,73 +5,89 @@
  let led_arm;
  let presses = [], pressing = false, wifi_last = null, key_model = null;
 -let press_next;
-+let press_next, perform_action;
++let press_next, custom_perform_action;
  function button_done(argv, cb) {
      let timer = null;
      let p = spawn(argv, (code) => { if (timer) timer.cancel(); cb(code); });
-@@ -282,16 +282,89 @@
+@@ -287,6 +287,14 @@
      let p = shift(presses);
      if (!p) { pressing = false; idle_check(); return; }
      pressing = true;
-+    if (p[2] == 'none') { press_next(); return; }
-     spawn(['mu300-led','wake'], () => {
-         if (parts.led) led_arm();
--        try { press_rest(p[0],p[1]); }
-+        try { perform_action(p[2]); }
-         catch(e) { log('mu300-sysd','a press failed: '+e); press_next(); }
-     });
++    if (p[2] != null) {
++        if (p[2] == 'none') { press_next(); return; }
++        spawn(['mu300-led','wake'], () => {
++            if (parts.led) led_arm();
++            try { custom_perform_action(p[2]); }
++            catch(e) { log('mu300-sysd','custom action failed: '+e); press_next(); }
++        }); return;
++    }
+     let original = function() {
+         spawn(['mu300-led','wake'], () => {
+             if (parts.led) led_arm();
+@@ -303,8 +311,8 @@
+         });
+     } else original();
  };
--function press(code, kind) {
+-function press_enqueue(code, kind) {
 -    push(presses,[code,kind]);
++function press_enqueue(code, kind, action) {
++    push(presses,[code,kind,action]);
+     if (!pressing) press_next();
+ }
+ // Read settings only on a key event; no polling or Python on single presses.
+@@ -344,6 +352,79 @@
+     }
+ }
+ 
++// Presence of this explicit saved configuration selects the U30 Air extension.
++// Other models and new installations retain the upstream event/action owner.
++function custom_buttons_enabled() {
++    return is_openwrt() && button_model() == 'u30air' && exists(R + '/etc/mu300/button-actions.json');
++}
 +// Finite, persisted button actions; reread for each event, no service restart.
 +const BUTTON_DEFAULT = {power_short:'led', power_long:'poweroff', wifi_short:'led',
 +    wifi_double:'band', wifi_long:'hotspot', double_ms:500};
-+function button_config() {
++function custom_button_config() {
 +    let v = null;
 +    try { v = json(readfile(R + '/etc/mu300/button-actions.json') ?? '{}'); } catch(e) { }
-+    if (type(v) != 'object') return {...BUTTON_DEFAULT};
++    if (type(v) != 'object') return null;
 +    let cfg = {...BUTTON_DEFAULT, ...v};
 +    for (let k in keys(cfg)) {
-+        if (!(k in BUTTON_DEFAULT)) return {...BUTTON_DEFAULT};
++        if (!(k in BUTTON_DEFAULT)) return null;
 +        if (k == 'double_ms') {
-+            if (type(cfg[k]) != 'int' || cfg[k] < 250 || cfg[k] > 1000) return {...BUTTON_DEFAULT};
++            if (type(cfg[k]) != 'int' || cfg[k] < 250 || cfg[k] > 1000) return null;
 +        } else if (!(cfg[k] in (k == 'power_long' ? ['none','led','band','hotspot','poweroff'] : ['none','led','band','hotspot'])))
-+            return {...BUTTON_DEFAULT};
++            return null;
 +    }
 +    return cfg;
 +}
-+let wifi_click_timer = null, wifi_pending = null, press;
++let wifi_click_timer = null, wifi_pending = null;
 +function cancel_wifi_click() {
 +    wifi_click_timer?.cancel(); wifi_click_timer = null; wifi_pending = null;
 +}
-+perform_action = function(action) {
++custom_perform_action = function(action) {
 +    if (action == 'band') { band_toggle(); return; }
 +    if (action == 'poweroff') { press_rest(KEY_POWER, 'long'); return; }
-+    if (action == 'hotspot') {
-+        hotspot_is_up((up) => {
-+            let cmd = is_openwrt() ? (up ? 'wifi down; mu300-led wifi off' : 'wifi up') :
-+                (up ? 'systemctl stop mu300-hotspot' : 'systemctl start mu300-hotspot');
-+            button_done(['/bin/sh','-c',cmd], () => press_next());
-+        }); return;
-+    }
++    if (action == 'hotspot') { button_done(['mu300-custom-hotspot'], () => press_next()); return; }
 +    press_next();
 +};
 +function mapped_press(code, kind) {
-+    let cfg = button_config();
++    let cfg = custom_button_config();
++    if (!cfg) { log('mu300-power','invalid custom button settings; action skipped'); return; }
 +    if (code == KEY_WIFI && kind == 'short') {
 +        let tick = now() * 1000;
 +        if (wifi_pending && tick >= wifi_pending.when && tick - wifi_pending.when <= cfg.double_ms) {
-+            cancel_wifi_click(); press(code, 'double', cfg.wifi_double); return;
++            cancel_wifi_click(); press_enqueue(code, 'double', cfg.wifi_double); return;
 +        }
-+        if (wifi_pending) { let old = wifi_pending; cancel_wifi_click(); press(code, 'short', old.action); }
++        if (wifi_pending) { let old = wifi_pending; cancel_wifi_click(); press_enqueue(code, 'short', old.action); }
 +        wifi_pending = {when:tick, action:cfg.wifi_short};
 +        wifi_click_timer = uloop.timer(cfg.double_ms, () => {
 +            let p = wifi_pending; cancel_wifi_click();
-+            if (p) press(KEY_WIFI, 'short', p.action);
++            if (p) press_enqueue(KEY_WIFI, 'short', p.action);
 +        }); return;
 +    }
 +    cancel_wifi_click();
-+    press(code, kind, cfg[(code == KEY_POWER ? 'power_' : 'wifi_') + kind]);
++    press_enqueue(code, kind, cfg[(code == KEY_POWER ? 'power_' : 'wifi_') + kind]);
 +}
 +// Idle power is owned by mu300-power; wake BEFORE the LED/button action queue.
 +// This branch runs mu300-sysd, not the legacy mu300-buttons shell service.
@@ -90,28 +106,29 @@
 +        if (rc != 0) log('mu300-power', 'button wake helper failed (' + rc + ')');
 +    }, null, true));
 +    if (!sleeping) return false;
-+    wifi_last = null; cancel_wifi_click();
++    wifi_last = null; cancel_wifi_click(); button_click_cancel();
 +    log('mu300-power', 'button wake requested: ' + code + ' ' + kind);
 +    spawn(['mu300-led', 'wake'], () => { if (parts.led) led_arm(); });
 +    return true; // consume this Wi-Fi click: never toggle band/hotspot during wake
 +}
-+press = function(code, kind, action) {
-+    push(presses,[code,kind,action]);
-     if (!pressing) press_next();
--}
-+};
- 
++
  // The existing LED helper owns policy, custom styles, battery and charger state.
  // Deadlines and power events drive checks; the helper remains the LED owner.
-@@ -364,8 +437,9 @@
+ const UEVENTS = 'power_supply,extcon';
+@@ -415,10 +496,14 @@
  		if (parts.led)
  			led_look();
  	}
--	else if ((f[1] == 'short' || f[1] == 'long') && (f[0] == '116' || f[0] == '138') && parts.keys)
+-	else if ((f[1] == 'short' || f[1] == 'long') && (+f[0] == KEY_POWER || function_key(+f[0])) && parts.keys)
 -		press(+f[0], f[1]);
-+	else if ((f[1] == 'short' || f[1] == 'long') && (f[0] == '116' || f[0] == '138') && parts.keys) {
-+		if (!idle_power_wake(+f[0], f[1])) mapped_press(+f[0], f[1]);
-+	}
++	else if ((f[1] == 'short' || f[1] == 'long') && (+f[0] == KEY_POWER || function_key(+f[0])) && parts.keys) {
++        if (idle_power_wake(+f[0], f[1])) return;
++        if (custom_buttons_enabled()) mapped_press(+f[0], f[1]);
++        else press(+f[0], f[1]);
++    }
  }
  function helper_close() {
++    cancel_wifi_click();
+ 	button_click_cancel();
  	if (helper_h)
+ 		helper_h.delete();

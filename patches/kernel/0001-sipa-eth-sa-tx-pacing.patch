@@ -102,7 +102,7 @@ diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c b/upstream/modules/s
  
  	if (sipa_eth->state != DEV_ON) {
  		pr_err("called when %s is down\n", dev->name);
-@@ -145,6 +219,8 @@
+@@ -154,6 +228,8 @@
  		}
  	}
  
@@ -111,7 +111,7 @@ diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c b/upstream/modules/s
  	ret = sipa_nic_tx(sipa_eth->nic_id, pdata->src_id, netid, skb);
  	if (unlikely(ret != 0)) {
  		/* No ownership transfer on failure. The qdisc retries this same skb;
-@@ -167,6 +243,13 @@
+@@ -181,6 +257,13 @@
  		return NETDEV_TX_BUSY;
  	}
  
@@ -125,7 +125,7 @@ diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c b/upstream/modules/s
  	/* update netdev statistics */
  	stats->tx_packets++;
  	stats->tx_bytes += len;
-@@ -469,6 +552,12 @@
+@@ -483,6 +566,12 @@
  
  	seq_printf(m, "flowctl=%s\n",
  		   netif_queue_stopped(sipa_eth->netdev) ? "true" : "false");
@@ -138,7 +138,7 @@ diff --git a/upstream/modules/sprd_modem/sipa_v3/sipa_eth.c b/upstream/modules/s
  	seq_puts(m, "*************************************************\n");
  
  	return 0;
-@@ -537,3 +626,4 @@
+@@ -551,3 +640,4 @@
  MODULE_AUTHOR("Wade.Shu");
  MODULE_DESCRIPTION("Unisoc Ethernet device driver for IPA");
  MODULE_LICENSE("GPL v2");

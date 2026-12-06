@@ -1,0 +1,21 @@
+--- a/usr/libexec/unisoc-modem/buttons.py
++++ b/usr/libexec/unisoc-modem/buttons.py
+@@ -74,6 +74,8 @@
+ 
+ 
+ def save(product, values, incoming):
++    if product == 'u30air' and (ROOT/'etc/mu300/button-actions.json').exists():
++        raise ValueError('custom_button_owner')
+     if not isinstance(incoming, dict):
+         raise ValueError('invalid_button_settings')
+     # rpcd adds the authenticated session to HTTP calls. It is transport
+@@ -209,7 +211,8 @@
+     if operation == 'set':
+         save(product, values, json.load(sys.stdin))
+     print(json.dumps(dict(ok=1, supported=True, model=product,
+-                         power=product in ('u30pro', 'u30air'), **values)))
++                         power=product in ('u30pro', 'u30air'),
++                         custom_owner=product == 'u30air' and (ROOT/'etc/mu300/button-actions.json').exists(), **values)))
+     return 0
+ 
+ 
