@@ -14,7 +14,7 @@
 | 按键和节电唤醒 | `patches/rootfs/0003-mu300-sysd.patch`、`overlay/www/luci-static/resources/view/mu300/buttons.js` | 按键事件唤醒优先；源码另含新版原生所有权适配 |
 | 射频与编辑互斥 | `patches/rootfs/0001-mobile-data.patch`、`0005-button-owner.patch`、`0006-button-page-owner.patch` | 保留 RF 事务及原生/自定义编辑互斥 |
 
-上述补丁均在仓库源码内。`main` 保留 0.2 系列，`update/upstream-47a96b3` 保存完整 0.3 迁移候选；两条分支的节电页面均更新为一分钟查询。原有 [v0.2.0](https://github.com/squanbo/mu300-custom/releases/tag/v0.2.0) 包仍按自己的起始版本使用。
+上述补丁均在仓库源码内。本次同步将完整 0.3 迁移候选合入 `main`，版本仍标为 RC1；节电页面更新为一分钟查询。原有 [v0.2.0](https://github.com/squanbo/mu300-custom/releases/tag/v0.2.0) 发行包仍按自己的旧基线使用，未随源码合并改变。
 
 ## 实际安装的范围
 
@@ -81,6 +81,8 @@ SIPA47 Backport RC1 OTA 的 SHA-256：`7bd68e7eaf69528ef467682b1d2afcdb85801534d
 - 这是面向已有整合版的差分回移包，不能对任意固件强刷或绕过起始版本/冲突检查。
 - RC1 二进制生成于一分钟页面查询改动之前；该页面改动单独热更新并进入最新源码，未重新生成该 OTA，附件与新源码的差别明确保留。
 - OTA 中 `device_validated=false` 是构建时记录，未重新打包改成 true；安装后的证据记录在本文，不修改既有二进制和哈希。
+- 公开发布前发现 RC1 本机 OTA 的 boot 中含已填充的 Android 序列号属性，因此该原文件不上传公开仓库。公开附件提供全部补丁源码、纯上游/加 pacing 两组成对模块、构建收据与校验；通用 OTA 仍需干净启动材料。
+- 已发布的 0.2.0 OTA 不包含上述 boot 镜像，未发现同一序列号快照问题，保留原发行物和哈希。
 
 ## 尚未完成
 
