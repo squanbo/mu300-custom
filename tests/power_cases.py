@@ -36,7 +36,9 @@ class PowerTests(unittest.TestCase):
             p=patch.object(m,name,value);self.patches[name]=p.start();self.addCleanup(p.stop)
         self.cfg=dict(m.DEFAULT,enabled=True)
         m.atomic(self.conf,self.cfg)
-        self.c=m.Controller();self.c.last_activity=0
+        # A fresh CI runner may have less than ten minutes of uptime. Model a
+        # completed idle interval relative to now, not relative to system boot.
+        self.c=m.Controller();self.c.last_activity=m.time.monotonic()-3600
     def commands_flat(self): return [a for a,_ in self.commands]
     def idle_state(self,**extra):
         self.c.state=dict(state='idle',wifi_restore=True,radio_restore=True,wan_restore=True,sim_slot=1,**extra)
